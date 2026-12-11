@@ -1,0 +1,115 @@
+name: Verify Kitroom
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      COMPOSE_PROJECT_NAME: kitroom-ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate disposable credentials
+        shell: bash
+        run: |
+          umask 077
+          for name in KITROOM_DB_ADMIN_PASSWORD KITROOM_DB_PASSWORD KITROOM_DB_REPLICATION_PASSWORD KITROOM_REDIS_PASSWORD ORGANIZER_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            printf '::add-mask::%s\n' "$value"
+            printf '%s=%s\n' "$name" "$value" >> "$RUNNER_TEMP/kitroom.env"
+          done
+          printf '%s\n' 'ORGANIZER_EMAIL=organizer@example.test' >> "$RUNNER_TEMP/kitroom.env"
+
+      - name: Start Kitroom through NGINX
+        shell: bash
+        run: |
+          docker compose --env-file "$RUNNER_TEMP/kitroom.env" up --build --wait --wait-timeout 180
+          docker compose --env-file "$RUNNER_TEMP/kitroom.env" exec -T nginx nginx -t
+          curl -fsS http://127.0.0.1:8081/ -o "$RUNNER_TEMP/kitroom.html"
+          grep -q 'Kitroom' "$RUNNER_TEMP/kitroom.html"
+          curl -fsS http://127.0.0.1:8081/api/health | jq -e '.status == "ok"'
+          curl -fsS http://127.0.0.1:8081/api/equipment | jq -e '.equipment | length > 0'
+
+      - name: Exercise sign-in, booking and request limits through NGINX
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/kitroom.env"
+          base=http://127.0.0.1:8081
+          json=(--header 'Content-Type: application/json' --header "Origin: $base")
+          jq -nc --arg email "$ORGANIZER_EMAIL" --arg password "$ORGANIZER_PASSWORD" '{email: $email, password: $password}' \
+            | curl -fsS "${json[@]}" --data-binary @- \
+              --cookie-jar "$RUNNER_TEMP/kitroom.cookies" "$base/api/auth/login" \
+            | jq -e '.user.role == "organizer"'
+          curl -fsS --cookie "$RUNNER_TEMP/kitroom.cookies" "$base/api/session" \
+            | jq -e '.user.role == "organizer"'
+
+          member_password=$(openssl rand -hex 32)
+          printf '::add-mask::%s\n' "$member_password"
+          jq -nc --arg password "$member_password" \
+            '{name: "Demo Member", email: "member@example.test", password: $password}' \
+            | curl -fsS "${json[@]}" --data-binary @- \
+              --cookie-jar "$RUNNER_TEMP/member.cookies" "$base/api/auth/register" \
+            | jq -e '.user.role == "member"'
+
+          equipment=$(curl -fsS "$base/api/equipment" | jq -er '.equipment[0].id')
+          start=$(date -u -d '+1 hour' +%FT%TZ)
+          end=$(date -u -d '+2 hours' +%FT%TZ)
+          booking=$(jq -nc --arg equipment "$equipment" --arg start "$start" --arg end "$end" \
+            '{equipmentId: $equipment, startAt: $start, endAt: $end}' \
+            | curl -fsS "${json[@]}" --data-binary @- \
+              --cookie "$RUNNER_TEMP/member.cookies" "$base/api/bookings" \
+            | jq -er '.booking | select(.status == "reserved") | .id')
+          curl -fsS "${json[@]}" --data '{}' --cookie "$RUNNER_TEMP/member.cookies" \
+            "$base/api/bookings/$booking/cancel" | jq -e '.booking.status == "cancelled"'
+
+          for attempt in {1..10}; do
+            status=$(curl -sS -o "$RUNNER_TEMP/rate-limit.json" -w '%{http_code}' \
+              -D "$RUNNER_TEMP/rate-limit.headers" "${json[@]}" \
+              --data '{}' "$base/api/auth/login")
+            if [ "$status" = 429 ]; then
+              grep -qi '^Retry-After: 5' "$RUNNER_TEMP/rate-limit.headers"
+              jq -e '.error.code == "RATE_LIMITED"' "$RUNNER_TEMP/rate-limit.json"
+              break
+            fi
+            test "$status" = 401
+          done
+          test "$status" = 429
+
+      - name: Verify bookings, PostgreSQL replication and Redis limits
+        shell: bash
+        run: |
+          compose=(docker compose --env-file "$RUNNER_TEMP/kitroom.env")
+          "${compose[@]}" exec -T db gosu postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres \
+            -c 'CREATE DATABASE kitroom_test OWNER kitroom_app'
+          source "$RUNNER_TEMP/kitroom.env"
+          export KITROOM_TEST_DATABASE_URL="postgresql://kitroom_app:$KITROOM_DB_PASSWORD@db:5432/kitroom_test"
+          export KITROOM_TEST_REPLICA_URL="postgresql://kitroom_app:$KITROOM_DB_PASSWORD@db-replica:5432/kitroom_test"
+          export KITROOM_TEST_REDIS_URL="redis://default:$KITROOM_REDIS_PASSWORD@redis:6379/1"
+          "${compose[@]}" run --rm --no-deps \
+            -e KITROOM_TEST_DATABASE_URL -e KITROOM_TEST_REPLICA_URL -e KITROOM_TEST_REDIS_URL \
+            -v "$GITHUB_WORKSPACE/test:/opt/kitroom/test:ro" app npm test
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/kitroom.env" ]; then
+            docker compose --env-file "$RUNNER_TEMP/kitroom.env" ps --all
+            docker compose --env-file "$RUNNER_TEMP/kitroom.env" logs --no-color --tail 60
+          fi
+
+      - name: Remove the test stack
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/kitroom.env" ]; then
+            docker compose --env-file "$RUNNER_TEMP/kitroom.env" down --volumes --remove-orphans
+          fi

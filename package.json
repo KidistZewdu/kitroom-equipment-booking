@@ -1,0 +1,17 @@
+{
+  "name": "kitroom-equipment-booking",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.6.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --env-file-if-exists=.env --test"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "redis": "5.12.5"
+  }
+}

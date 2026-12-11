@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ee">
+  <meta name="description" content="Browse equipment, check availability, and manage your Kitroom bookings.">
+  <meta name="color-scheme" content="light">
+  <title>Kitroom | Equipment booking</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand" id="brand" aria-label="Kitroom home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        Kitroom
+      </a>
+      <nav class="navigation" aria-label="Main navigation">
+        <button class="nav-button" type="button" id="equipment-nav" aria-current="page">Equipment</button>
+        <button class="nav-button" type="button" id="bookings-nav" hidden>My bookings</button>
+      </nav>
+      <div class="account-controls">
+        <span class="account-name" id="account-name" hidden></span>
+        <button class="button button-outline button-compact" type="button" id="account-action" disabled>Sign in</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page" id="main" tabindex="-1">
+    <div id="site-notice" class="notice" role="status" hidden></div>
+    <div id="screen">
+      <h1>Equipment booking</h1>
+      <p class="muted" role="status">Loading the equipment catalog…</p>
+      <noscript><p class="notice notice-error">Enable JavaScript to use Kitroom.</p></noscript>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="account-dialog" aria-labelledby="account-title">
+    <div class="dialog-heading">
+      <h2 id="account-title">Sign in</h2>
+      <button class="button button-quiet button-compact" id="account-close" type="button">Close</button>
+    </div>
+    <form id="account-form" class="form-grid">
+      <label class="field" id="account-name-field" hidden>
+        Name
+        <input id="name-input" name="name" autocomplete="name" maxlength="80">
+      </label>
+      <label class="field">
+        Email
+        <input id="email-input" name="email" type="email" autocomplete="username" maxlength="254" required autofocus>
+      </label>
+      <label class="field">
+        Password
+        <input name="password" id="password-input" type="password" autocomplete="current-password" maxlength="128" required aria-describedby="password-hint">
+      </label>
+      <p class="field-hint" id="password-hint" hidden>Use at least 12 characters.</p>
+      <p class="notice notice-error" id="account-error" role="alert" hidden></p>
+      <button class="button button-primary" type="submit" id="account-submit">Sign in</button>
+    </form>
+    <button class="text-button dialog-switch" type="button" id="account-switch">Create a member account</button>
+  </dialog>
+
+  <dialog class="dialog" id="equipment-dialog" aria-labelledby="add-title">
+    <div class="dialog-heading">
+      <h2 id="add-title">Add equipment</h2>
+      <button class="button button-quiet button-compact" id="equipment-close" type="button">Close</button>
+    </div>
+    <form id="equipment-form" class="form-grid">
+      <label class="field">
+        Equipment name
+        <input name="name" maxlength="100" required autofocus>
+      </label>
+      <label class="field">
+        Category
+        <input name="category" maxlength="50" required>
+      </label>
+      <label class="field">
+        Description (optional)
+        <textarea name="description" maxlength="400" rows="3"></textarea>
+      </label>
+      <p class="notice notice-error" id="equipment-error" role="alert" hidden></p>
+      <button class="button button-primary" type="submit" id="equipment-submit">Add equipment</button>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="cancel-dialog" aria-labelledby="cancel-title" aria-describedby="cancel-description">
+    <h2 id="cancel-title">Cancel this booking?</h2>
+    <p class="muted" id="cancel-description">The reserved time will become available to other members.</p>
+    <p class="notice notice-error" id="cancel-error" role="alert" hidden></p>
+    <div class="button-row">
+      <button class="button button-outline" type="button" id="keep-booking" autofocus>Keep booking</button>
+      <button class="button button-danger" type="button" id="confirm-cancel">Cancel booking</button>
+    </div>
+  </dialog>
+</body>
+</html>
