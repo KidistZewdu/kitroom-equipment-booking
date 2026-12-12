@@ -2,11 +2,21 @@
 
 Kitroom is a full-stack equipment library for clubs and small teams. Members browse gear, check availability, reserve a time, and manage their bookings. Organizers add inventory and record pickups and returns.
 
-## Try it
+## One-minute walkthrough
 
-1. Open the app, select an item, and view its availability.
-2. Create a member account, choose a future time, and reserve it. Try the same time again to see a conflict and a suggested alternative.
-3. Open **My bookings** to review or cancel the reservation. For the pickup and return flow, sign in as the organizer when the reserved time begins and open **Organizer desk**.
+1. **Reserve the projector.** Alex checks availability, chooses a time, and confirms the reservation. **My bookings** shows the reserved slot and the option to cancel it before pickup.
+
+   ![My bookings shows a confirmed reservation for the portable projector](docs/walkthrough/01-reservation.jpg)
+
+2. **Record the pickup.** When the reservation begins, Jordan opens **Organizer desk** and marks the projector picked up. The booking shows who borrowed it and the option to record a return.
+
+   ![Organizer desk shows the portable projector picked up by Alex Morgan](docs/walkthrough/02-pickup.jpg)
+
+3. **Record the return.** Jordan marks the projector returned. Kitroom keeps the completed loan in the booking history.
+
+   ![Organizer desk shows the projector booking marked returned](docs/walkthrough/03-return.jpg)
+
+Run Kitroom locally to try the same flow. Request an overlapping slot to see the conflict message and the next available time.
 
 The first startup seeds four sample items and creates the organizer specified by the environment. Keep the organizer password private. The bootstrap password is applied when the account is created. Use a new organizer account or a dedicated credential rotation procedure for changing it later.
 
